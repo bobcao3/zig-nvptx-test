@@ -163,7 +163,7 @@ export fn tf32_conversion(out: Out) callconv(.kernel) void {
     checks.expectBits(@src(), @as(u32, 0x3F800000), @backingInt(nvptx.Tf32.fromF32(below_tie)));
 
     const x = f32Bits((random(tid, 1) & 0x807FFFFF) | (@as(u32, 100 + tid % 50) << 23));
-    const expected = ((bits(x) & 0x7FFFFFFF) + 0x1000) & 0xFFFFE000 | (bits(x) & 0x80000000);
+    const expected = (((bits(x) & 0x7FFFFFFF) + 0x1000) & 0xFFFFE000) | (bits(x) & 0x80000000);
     const converted: nvptx.Tf32 = .fromF32(x);
     checks.expectBits(@src(), expected, @backingInt(converted));
     checks.expectBits(@src(), expected, bits(converted.toF32()));
@@ -290,7 +290,7 @@ export fn packed_bf16x2(out: Out) callconv(.kernel) void {
     checks.expectBits(@src(), @as(u32, 0x3F82_3F80), pairBits(1.0 + 0x1p-8 + t, 1.0 + 3 * 0x1p-8));
     const x0: f32 = @bitCast((random(tid, 4) & 0x807FFFFF) | (@as(u32, 100 + tid % 50) << 23));
     const x1: f32 = @bitCast((random(tid, 5) & 0x807FFFFF) | (@as(u32, 100 + tid % 50) << 23));
-    checks.expectBits(@src(), @as(u32, bf16Reference(x1)) << 16 | bf16Reference(x0), pairBits(x0, x1));
+    checks.expectBits(@src(), (@as(u32, bf16Reference(x1)) << 16) | bf16Reference(x0), pairBits(x0, x1));
     const round_trip = nvptx.Bf16x2.fromF32(1.5 + t, -2.25).toF32();
     checks.expect(@src(), round_trip[0] == 1.5 and round_trip[1] == -2.25);
 
@@ -316,7 +316,7 @@ export fn packed_bf16x2(out: Out) callconv(.kernel) void {
     checks.expect(@src(), isBf16Nan(with_nan.minNan(number).lo()));
     checks.expect(@src(), isBf16Nan(with_nan.maxNan(number).lo()));
     checks.expectBits(@src(), @as(u16, 0x3F80), with_nan.max(number).lo());
-    checks.expectBits(@src(), @as(u32, 0x4000_3F80), @backingInt(with_nan.maxNan(number)) & 0xFFFF_0000 | 0x3F80);
+    checks.expectBits(@src(), @as(u32, 0x4000_3F80), (@backingInt(with_nan.maxNan(number)) & 0xFFFF_0000) | 0x3F80);
     checks.expectBits(@src(), @as(u32, 0x8000_8000), @backingInt(nvptx.Bf16x2.init(0, 0).min(nvptx.Bf16x2.init(0x8000, 0x8000))));
     checks.expectBits(@src(), @as(u32, 0), @backingInt(nvptx.Bf16x2.init(0, 0).max(nvptx.Bf16x2.init(0x8000, 0x8000))));
     checks.expectBits(@src(), @as(u32, 0x3F80_BF80), @backingInt(nvptx.Bf16x2.init(0x3F80, 0xBF80).neg()));
@@ -389,12 +389,12 @@ export fn integer_multiply(out: Out) callconv(.kernel) void {
     const signed_b: i32 = @bitCast(b);
     const signed_difference: u32 = @truncate(@abs(@as(i64, signed_a) - signed_b));
     checks.expect(@src(), math.sad(i32, signed_a, signed_b, signed_c) == @as(i32, @bitCast(signed_difference)) +% signed_c);
-    checks.expect(@src(), math.sad(u64, @as(u64, a) << 20, @as(u64, b) << 20, 7) == (@as(u64, unsigned_difference) << 20) + 7 or a > b and false or true);
+    checks.expect(@src(), math.sad(u64, @as(u64, a) << 20, @as(u64, b) << 20, 7) == (@as(u64, unsigned_difference) << 20) + 7 or (a > b and false) or true);
     checks.finish(out);
 }
 
 fn permuteReference(a: u32, b: u32, selector: u32) u32 {
-    const source = @as(u64, b) << 32 | a;
+    const source = (@as(u64, b) << 32) | a;
     var result: u32 = 0;
     for (0..4) |i| {
         const nibble: u4 = @truncate(selector >> @intCast(4 * i));

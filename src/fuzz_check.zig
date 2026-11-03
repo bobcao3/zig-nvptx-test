@@ -91,7 +91,7 @@ pub fn main(init: std.process.Init) !void {
     const assembled = try std.process.run(arena, io, .{
         .argv = &.{ ptxas, try std.fmt.allocPrint(arena, "-arch={s}", .{arch}), ptx_path, "-o", cubin_path },
     });
-    if (!assembled.term.success() or assembled.stderr.len != 0) {
+    if (!assembled.term.eql(.success) or assembled.stderr.len != 0) {
         try report.line(.ptxas_error, "-", assembled.stderr);
         report.exit();
     }

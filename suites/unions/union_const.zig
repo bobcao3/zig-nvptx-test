@@ -47,8 +47,8 @@ fn digest(v: Value) u32 {
         .int => |i| @bitCast(@as(i32, i)),
         .long => |l| @truncate(l >> 4),
         .float => |f| @bitCast(f),
-        .pair => |p| @as(u32, p.a) << 16 | (p.b & 0xffff),
-        .text => |s| @as(u32, s[0]) << 8 | s[2],
+        .pair => |p| (@as(u32, p.a) << 16) | (p.b & 0xffff),
+        .text => |s| (@as(u32, s[0]) << 8) | s[2],
         .ptr => |p| p.*,
         .nothing => 0x99,
     };

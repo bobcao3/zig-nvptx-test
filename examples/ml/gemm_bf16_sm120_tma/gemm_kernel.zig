@@ -110,7 +110,7 @@ pub fn Gemm(comptime c: Tiling) type {
             }
             nvptx.barrierSyncAligned(.work_group, null);
             const warp_m = warp / (c.block_n / c.warp_n) * c.warp_m;
-            const warp_n = warp % (c.block_n / c.warp_n) * c.warp_n;
+            const warp_n = (warp % (c.block_n / c.warp_n)) * c.warp_n;
             const zero: @Vector(4, f32) = @splat(0);
             var accumulators: Accumulators = @splat(@splat(zero));
             const k_tiles = k / c.block_k;
@@ -177,7 +177,7 @@ pub fn Gemm(comptime c: Tiling) type {
         inline fn swizzle(row: u32, column: u32) u32 {
             const index = row * c.block_k + column;
             const chunk_size = 16 / @sizeOf(u16);
-            return index ^ (index / chunk_size & (swizzle_bytes / 16 - 1) * chunk_size);
+            return index ^ ((index / chunk_size) & ((swizzle_bytes / 16 - 1) * chunk_size));
         }
 
         const Fragments = struct {
@@ -199,7 +199,7 @@ pub fn Gemm(comptime c: Tiling) type {
             // so that each B fragment lands in two adjacent registers.
             inline for (0..c.warp_n / 16) |j| {
                 const row = warp_n + @as(u32, j) * 16 + lane % 8 + lane / 16 * 8;
-                const column = k_step * 16 + lane / 8 % 2 * 8;
+                const column = k_step * 16 + ((lane / 8) % 2) * 8;
                 const pair = nvptx.ldmatrix(.x4, false, &b_tile[swizzle(row, column)]);
                 fragments.b[j * 2] = .{ pair[0], pair[1] };
                 fragments.b[j * 2 + 1] = .{ pair[2], pair[3] };
@@ -226,7 +226,7 @@ pub fn Gemm(comptime c: Tiling) type {
             inline for (accumulators, 0..) |row_fragments, i| {
                 inline for (row_fragments, 0..) |fragment, j| {
                     const row = warp_m + @as(u32, i) * 16 + lane / 4;
-                    const column = warp_n + @as(u32, j) * 8 + lane % 4 * 2;
+                    const column = warp_n + @as(u32, j) * 8 + (lane % 4) * 2;
                     const index = @as(u64, row) * n + column;
                     const top: *addrspace(.global) @Vector(2, f32) = @ptrCast(@alignCast(&out[index]));
                     const bottom: *addrspace(.global) @Vector(2, f32) = @ptrCast(@alignCast(&out[index + 8 * @as(u64, n)]));

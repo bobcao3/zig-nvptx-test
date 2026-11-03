@@ -259,7 +259,7 @@ pub fn Attention(comptime c: Tiling) type {
         /// Returns the index of chunk `column` of `row` in a tile. The XOR with `row % 8` gives the
         /// eight rows of an `ldmatrix` matrix different groups of four banks.
         inline fn swizzle(row: u32, column: u32) u32 {
-            return row * row_chunks + (column ^ row % 8);
+            return row * row_chunks + (column ^ (row % 8));
         }
 
         /// Returns a pointer to chunk `column` of `row` in `tile`. Assumes `row % 8 == lane % 8`.
@@ -269,7 +269,7 @@ pub fn Attention(comptime c: Tiling) type {
             column: u32,
             lane: u32,
         ) *addrspace(.shared) Chunk {
-            return &tile[row * row_chunks + (column ^ lane % 8)];
+            return &tile[row * row_chunks + (column ^ (lane % 8))];
         }
 
         // PTX ISA 9.4 sections 9.7.16.5.8 and 9.7.16.5.15 give the `mma` and `ldmatrix` layouts.
@@ -291,7 +291,7 @@ pub fn Attention(comptime c: Tiling) type {
                 // One `ldmatrix.x4` loads dimensions 0-15 of keys 0-7, then of keys 8-15.
                 inline for (0..c.block_n / 16) |j| {
                     const row = @as(u32, j) * 16 + lane % 8 + lane / 16 * 8;
-                    const column = @as(u32, k_step) * 2 + lane / 8 % 2;
+                    const column = @as(u32, k_step) * 2 + (lane / 8) % 2;
                     const chunk = matrixChunk(tile, row, column, lane);
                     const b = nvptx.ldmatrix(.x4, false, chunk);
                     const low: @Vector(2, u32) = .{ b[0], b[1] };
@@ -327,7 +327,7 @@ pub fn Attention(comptime c: Tiling) type {
                     mask.row_limits[1],
                 };
                 inline for (&scores, 0..) |*fragment, n_tile| {
-                    const key = mask.first_key + @as(u32, n_tile) * 8 + lane % 4 * 2;
+                    const key = mask.first_key + @as(u32, n_tile) * 8 + (lane % 4) * 2;
                     const keys: @Vector(4, u32) = .{ key, key + 1, key, key + 1 };
                     const minus_infinity: Accumulator = @splat(-std.math.inf(f32));
                     fragment.* = @select(f32, keys < limits, fragment.*, minus_infinity);
@@ -378,7 +378,7 @@ pub fn Attention(comptime c: Tiling) type {
             inline for (probabilities, 0..) |a, k_step| {
                 // One `ldmatrix.x4.trans` loads keys 0-15 of dimensions 0-7, then of 8-15.
                 inline for (0..c.head_dim / 16) |j| {
-                    const row = @as(u32, k_step) * 16 + lane % 8 + lane / 8 % 2 * 8;
+                    const row = @as(u32, k_step) * 16 + lane % 8 + ((lane / 8) % 2) * 8;
                     const column = @as(u32, j) * 2 + lane / 16;
                     const chunk = matrixChunk(tile, row, column, lane);
                     const b = nvptx.ldmatrix(.x4, true, chunk);

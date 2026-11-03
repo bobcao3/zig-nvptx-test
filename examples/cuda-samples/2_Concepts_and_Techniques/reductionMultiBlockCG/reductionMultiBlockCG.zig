@@ -143,7 +143,7 @@ fn flagValue(args: []const [:0]const u8, name: []const u8) !?u32 {
 
 /// Runs the reduction test and returns whether the GPU result matches the CPU result.
 fn runTest(init: std.process.Init, args: []const [:0]const u8, device: cuda.Device) !bool {
-    const size: u32 = try flagValue(args, "n") orelse 1 << 25;
+    const size: u32 = try flagValue(args, "n") orelse (1 << 25);
 
     std.log.info("{d} elements", .{size});
 
@@ -166,7 +166,7 @@ fn runTest(init: std.process.Init, args: []const [:0]const u8, device: cuda.Devi
         @intCast(try device.attribute(.max_threads_per_multiprocessor));
 
     const max_blocks = try flagValue(args, "maxblocks") orelse
-        multiprocessor_count * (max_threads_per_multiprocessor / max_threads_per_block);
+        (multiprocessor_count * (max_threads_per_multiprocessor / max_threads_per_block));
 
     var blocks_and_threads = try getNumBlocksAndThreads(kernel, size, max_blocks);
     const num_threads = blocks_and_threads.threads;

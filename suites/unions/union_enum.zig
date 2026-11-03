@@ -31,11 +31,11 @@ noinline fn wideValue(m: WideMarker) u32 {
 fn run(out: h.Out) void {
     const t = h.tid();
     var k: u32 = 0;
-    const kind: Kind = @enumFromInt(t +% 2);
+    const kind: Kind = @fromBackingInt(@intCast(t +% 2));
     const m: Marker = kind;
     out[k] = markerValue(m);
     k +%= 1;
-    out[k] = @intFromEnum(@as(Kind, m));
+    out[k] = @backingInt(@as(Kind, m));
     k +%= 1;
     out[k] = @intFromBool(m == .c);
     k +%= 1;
@@ -43,7 +43,7 @@ fn run(out: h.Out) void {
     const wm: WideMarker = w;
     out[k] = wideValue(wm);
     k +%= 1;
-    out[k] = @intFromEnum(@as(Wide, wm));
+    out[k] = @backingInt(@as(Wide, wm));
     k +%= 1;
 
     const s: Single = .{ .only = 99 +% t };
@@ -65,7 +65,7 @@ fn run(out: h.Out) void {
         .big => |v| v[0],
     };
     k +%= 1;
-    out[k] = @intFromEnum(@as(@typeInfo(Mixed).@"union".tag_type.?, mixed));
+    out[k] = @backingInt(@as(@typeInfo(Mixed).@"union".tag_type.?, mixed));
     k +%= 1;
     mixed = .{ .big = .{ 1, 2, 3, 4, 5 +% @as(u16, @truncate(t)) } };
     out[k] = switch (mixed) {
@@ -74,7 +74,7 @@ fn run(out: h.Out) void {
         .big => |v| v[4],
     };
     k +%= 1;
-    out[k] = @intFromEnum(@as(@typeInfo(Mixed).@"union".tag_type.?, mixed));
+    out[k] = @backingInt(@as(@typeInfo(Mixed).@"union".tag_type.?, mixed));
     k +%= 1;
 }
 

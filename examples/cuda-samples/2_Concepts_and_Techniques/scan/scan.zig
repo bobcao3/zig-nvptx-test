@@ -81,7 +81,7 @@ fn scanExclusiveShort(
     std.debug.assert(array_length >= common.min_short_array_size and
         array_length <= common.max_short_array_size);
     std.debug.assert(batch_size * array_length <= common.max_batch_elements);
-    std.debug.assert(batch_size * array_length % (4 * threadblock_size) == 0);
+    std.debug.assert((batch_size * array_length) % (4 * threadblock_size) == 0);
 
     try scan.scan_exclusive_shared.launch(.{
         .grid = .{ .x = (batch_size * array_length) / (4 * threadblock_size) },

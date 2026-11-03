@@ -457,7 +457,7 @@ const Problem = struct {
         const q_bias: f32 = if (drift == 0) 0 else 1;
         for (q_host) |*element| element.* = toBf16(random.floatNorm(f32) + q_bias);
         for (k_host, 0..) |*element, index| {
-            const key: f32 = @floatFromInt(index / shape.head_dim % shape.seq);
+            const key: f32 = @floatFromInt((index / shape.head_dim) % shape.seq);
             const bias = drift * key / seq / @sqrt(head_dim);
             element.* = toBf16(random.floatNorm(f32) + bias);
         }

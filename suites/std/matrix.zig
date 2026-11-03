@@ -49,8 +49,8 @@ fn encodeElement(comptime element: Element, v: i32) u64 {
 fn e4m3Bits(v: i32) u64 {
     if (v == 0) return 0;
     const bits: u32 = @truncate(floatBits(f32, v));
-    const exponent = (bits >> 23 & 0xff) - 127 + 7;
-    return (bits >> 31) << 7 | exponent << 3 | (bits >> 20 & 7);
+    const exponent = ((bits >> 23) & 0xff) - 127 + 7;
+    return ((bits >> 31) << 7) | (exponent << 3) | ((bits >> 20) & 7);
 }
 
 fn encodeAccumulator(comptime accumulator: Accumulator, v: i32) u64 {
@@ -395,23 +395,23 @@ fn fillLdmatrixSource(words: [*]addrspace(.shared) u32) void {
     var word = lane;
     while (word < 4 * 8 * 4) : (word += nv.warp_size) {
         const matrix_index = word / 32;
-        const row = word / 4 % 8;
-        const column = word % 4 * 2;
+        const row = (word / 4) % 8;
+        const column = (word % 4) * 2;
         words[word] = elementPattern(matrix_index, row, column) |
-            elementPattern(matrix_index, row, column + 1) << 16;
+            (elementPattern(matrix_index, row, column + 1) << 16);
     }
     nv.barWarpSync(.all);
 }
 
 fn transposedFragment(matrix_index: u32, lane: u32) u32 {
-    const row = lane % 4 * 2;
+    const row = (lane % 4) * 2;
     return elementPattern(matrix_index, row, lane / 4) |
-        elementPattern(matrix_index, row + 1, lane / 4) << 16;
+        (elementPattern(matrix_index, row + 1, lane / 4) << 16);
 }
 
 fn straightFragment(matrix_index: u32, lane: u32) u32 {
-    return elementPattern(matrix_index, lane / 4, lane % 4 * 2) |
-        elementPattern(matrix_index, lane / 4, lane % 4 * 2 + 1) << 16;
+    return elementPattern(matrix_index, lane / 4, (lane % 4) * 2) |
+        (elementPattern(matrix_index, lane / 4, (lane % 4) * 2 + 1) << 16);
 }
 
 export fn ldmatrix_loads(out: [*]addrspace(.global) u32) callconv(.kernel) void {
@@ -419,7 +419,7 @@ export fn ldmatrix_loads(out: [*]addrspace(.global) u32) callconv(.kernel) void 
     const warp = @workItemId(0) / nv.warp_size;
     const words = @as([*]addrspace(.shared) u32, &shared_words) + warp * region_words;
     fillLdmatrixSource(words);
-    const row_address = &words[lane / 8 * 32 + lane % 8 * 4];
+    const row_address = &words[lane / 8 * 32 + (lane % 8) * 4];
     var first: u32 = 0;
     comptime var number = 0;
     inline for (.{ matrix.LdmatrixCount.x1, .x2, .x4 }) |count| {

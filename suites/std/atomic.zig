@@ -263,7 +263,7 @@ export fn match_any_groups(out: Out) callconv(.kernel) void {
     }
     expect(out, @src().line, mask32 == expected32);
 
-    const wide = @as(u64, lane % 5) << 33 | 1;
+    const wide = (@as(u64, lane % 5) << 33) | 1;
     const mask64 = nv.matchAnySync(u64, wide, .all);
     var expected64: u32 = 0;
     for (0..32) |i| {

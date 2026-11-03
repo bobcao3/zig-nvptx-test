@@ -184,7 +184,7 @@ fn validate(io: Io, arena: std.mem.Allocator, ptxas: []const u8, path: []const u
     const result = std.process.run(arena, io, .{
         .argv = &.{ ptxas, arch_arg, path, "-o", cubin_path },
     }) catch |err| fatal("unable to run {s}: {t}", .{ ptxas, err });
-    if (!result.term.success()) fatal("ptxas failed:\n{s}{s}", .{ result.stdout, result.stderr });
+    if (!result.term.eql(.success)) fatal("ptxas failed:\n{s}{s}", .{ result.stdout, result.stderr });
 }
 
 fn mainServer(io: Io, arena: std.mem.Allocator, device: *const Device) !void {

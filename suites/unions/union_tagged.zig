@@ -63,7 +63,7 @@ fn run(out: h.Out) void {
         const s = make(@intCast(i +% t));
         out[k] = describe(s);
         k +%= 1;
-        out[k] = @intFromEnum(@as(Tag, s));
+        out[k] = @backingInt(@as(Tag, s));
         k +%= 1;
     }
     var s = make(t);

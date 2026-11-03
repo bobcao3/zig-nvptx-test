@@ -74,7 +74,7 @@ fn run(out: h.Out) void {
     k +%= 1;
     var tagged: Tagged = .{ .y = 0x123456789 +% @as(u64, t) };
     const y = taggedOf(&tagged.y);
-    out[k] = @intFromEnum(y.*);
+    out[k] = @backingInt(y.*);
     k +%= 1;
     out[k] = @truncate(y.y);
     k +%= 1;

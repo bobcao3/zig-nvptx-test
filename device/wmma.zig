@@ -118,12 +118,12 @@ fn offset(layout: Layout, row: u32, column: u32, stride: u32) u32 {
 
 /// Returns the row of the accumulator element `i` of a work item, as `mma.sync` places it.
 fn accumulatorRow(lane: u32, i: u32) u32 {
-    return lane / 4 + 8 * (i % 4 / 2);
+    return lane / 4 + 8 * ((i % 4) / 2);
 }
 
 /// Returns the column of the accumulator element `i` of a work item, as `mma.sync` places it.
 fn accumulatorColumn(lane: u32, i: u32) u32 {
-    return i / 4 * 8 + lane % 4 * 2 + i % 2;
+    return i / 4 * 8 + (lane % 4) * 2 + i % 2;
 }
 
 /// Loads the `operand` fragment of a matrix at `pointer` whose rows (`.row`) or columns (`.col`)
@@ -156,7 +156,7 @@ pub inline fn loadSyncAligned(
             const shared = comptime space(@TypeOf(pointer)) == .shared;
             if (comptime shared and bits(element) == 16 and contiguous) {
                 const row = if (is_a) lane % 16 else lane % 8 + lane / 16 * 8;
-                const column = if (is_a) lane / 16 * 8 else lane / 8 % 2 * 8;
+                const column = if (is_a) lane / 16 * 8 else ((lane / 8) % 2) * 8;
                 return nvptx.ldmatrix(.x4, false, &pointer[row * stride + column]);
             }
             const per = if (element == .f64) 1 else 32 / bits(element);
@@ -167,7 +167,7 @@ pub inline fn loadSyncAligned(
                 const half: u32 = r / half_registers;
                 const register: u32 = if (is_a) r else r % half_registers;
                 const block = if (is_a) register / rows_per_half else register;
-                const k = block * 4 * per + lane % 4 * per;
+                const k = block * 4 * per + (lane % 4) * per;
                 const other = if (is_a)
                     lane / 4 + 8 * (register % rows_per_half)
                 else

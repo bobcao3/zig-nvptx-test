@@ -216,7 +216,7 @@ const Problem = struct {
         const y_host = try allocator.alloc(u16, rows * hidden);
         errdefer allocator.free(y_host);
         for (x_host, 0..) |*element, index| {
-            const row_scale: f32 = @floatFromInt(1 + index / hidden % 7);
+            const row_scale: f32 = @floatFromInt(1 + (index / hidden) % 7);
             element.* = toBf16(random.floatNorm(f32) * row_scale);
         }
         for (weight_host) |*element| element.* = toBf16(1 + 0.25 * random.floatNorm(f32));

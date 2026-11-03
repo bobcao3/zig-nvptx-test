@@ -51,7 +51,7 @@ export fn sreg_globaltimer_monotonic(out: Out) callconv(.kernel) void {
     const low = nvptx.globaltimerLo();
     const high = nvptx.globaltimerHi();
     const after = nvptx.globaltimer();
-    const combined = @as(u64, high) << 32 | low;
+    const combined = (@as(u64, high) << 32) | low;
     expect(out, 2, before >> 32 <= high and high <= after >> 32);
     expect(out, 3, combined >= before -% 0xffff_ffff and combined <= after +% 0xffff_ffff);
     expect(out, 4, after >= before);

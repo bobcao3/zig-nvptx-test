@@ -56,7 +56,7 @@ fn run(out: h.Out) void {
     k +%= 1;
     out[k] = @intFromBool(both(t == 0, t < 5));
     k +%= 1;
-    out[k] = @intFromEnum(rank(@enumFromInt(t)));
+    out[k] = @backingInt(rank(@fromBackingInt(@intCast(t))));
     k +%= 1;
     out[k] = @as(u8, @bitCast(flags(@bitCast(@as(u8, 0b1000_0001) +% t))));
     k +%= 1;

@@ -137,7 +137,7 @@ pub fn launches(arena: std.mem.Allocator) []const Launch {
                     float32(@floatFromInt(n - 1)),
                     float32(-@as(f32, @floatFromInt(n - 1))),
                     float32(-@as(f32, @floatFromInt(n))),
-                    float16(1024.0) | float16(1023.0) << 16,
+                    float16(1024.0) | (float16(1023.0) << 16),
                     float16(-512.0),
                     null,
                 },

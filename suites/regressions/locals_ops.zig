@@ -21,7 +21,7 @@ pub fn constant_table(out: anytype) void {
     const digits: [16]u32 = .{ 3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3 };
     for (samples, 0..) |sample, n| {
         const x = operand(out, sample);
-        out[n] = digits[x % digits.len] *% 100 +% primes[x / 16 % primes.len];
+        out[n] = digits[x % digits.len] *% 100 +% primes[(x / 16) % primes.len];
     }
 }
 
@@ -57,7 +57,7 @@ const Cursor = struct {
 pub fn pointer_receiver(out: anytype) void {
     for (samples, 0..) |sample, n| {
         const x = operand(out, sample);
-        var cursor: Cursor = .{ .index = x, .step = x >> 5 | 1 };
+        var cursor: Cursor = .{ .index = x, .step = (x >> 5) | 1 };
         for (0..x % 5) |_| cursor.advance();
         out[n] = cursor.index;
     }
@@ -69,7 +69,7 @@ const Tally = struct {
 
     inline fn add(tally: *Tally, word: u32) void {
         inline for (&tally.sums, &tally.counts, 0..) |*sum, *count, i| {
-            const byte = word >> 8 * i & 0xff;
+            const byte = (word >> (8 * i)) & 0xff;
             sum.* +%= byte;
             count.* += @intFromBool(byte != 0);
         }
@@ -85,7 +85,7 @@ pub fn array_fields(out: anytype) void {
             word = word *% 2654435761 +% 1;
         }
         var result: u32 = 0;
-        inline for (tally.sums, tally.counts) |sum, count| result = result *% 31 +% (sum << 3 | count);
+        inline for (tally.sums, tally.counts) |sum, count| result = result *% 31 +% ((sum << 3) | count);
         out[n] = result;
     }
 }
@@ -118,7 +118,7 @@ pub fn swapped_halves(out: anytype) void {
         var low: u16 = @truncate(x);
         var high: u16 = @truncate(x >> 16);
         if (low < high) swapBytes(u16, &low, &high);
-        out[n] = @as(u32, high) << 16 | low;
+        out[n] = (@as(u32, high) << 16) | low;
     }
 }
 
@@ -126,12 +126,12 @@ pub fn swapped_words(out: anytype) void {
     for (samples, 0..) |sample, n| {
         const x = operand(out, sample);
         var a: u64 = sample ^ x;
-        var b: u64 = @as(u64, x) << 32 | ~x;
+        var b: u64 = (@as(u64, x) << 32) | ~x;
         if (x & 1 != 0) swapBytes(u64, &a, &b);
         var c: f32 = @bitCast(x);
         var d: f32 = @bitCast(x *% 2654435761);
         if (x & 2 != 0) swapBytes(f32, &c, &d);
-        out[n] = @as(u32, @truncate(a ^ b >> 3)) +% @as(u32, @bitCast(c)) *% 3 +% @as(u32, @bitCast(d));
+        out[n] = @as(u32, @truncate(a ^ (b >> 3))) +% @as(u32, @bitCast(c)) *% 3 +% @as(u32, @bitCast(d));
     }
 }
 
@@ -154,7 +154,7 @@ pub fn indexed_triples(out: anytype) void {
         var other: [3]u8 = .{ @truncate(x >> 24), @truncate(x >> 3), @truncate(x >> 11) };
         swapBytes([3]u8, &triple, &other);
         triple[x % 3] ^= other[(x >> 5) % 3];
-        out[n] = @as(u32, triple[0]) | @as(u32, triple[1]) << 8 | @as(u32, triple[2]) << 16 | @as(u32, other[x % 3]) << 24;
+        out[n] = @as(u32, triple[0]) | (@as(u32, triple[1]) << 8) | (@as(u32, triple[2]) << 16) | (@as(u32, other[x % 3]) << 24);
     }
 }
 

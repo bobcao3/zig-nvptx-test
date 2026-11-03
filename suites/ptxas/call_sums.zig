@@ -47,13 +47,13 @@ export fn offset_keys(out: Out) callconv(.kernel) void {
     const t = @workItemId(0);
     const keys = offsetKeys(t);
     for (keys, expected[t]) |key, want| expect(out, @src().line, key == want);
-    const wide = tripled(@as(u128, hide(t)) << 64 | hide(fmix64(t))) +% (1 << 40);
+    const wide = tripled((@as(u128, hide(t)) << 64) | hide(fmix64(t))) +% (1 << 40);
     expect(out, @src().line, wide == comptime_wide[t]);
 }
 
 const comptime_wide = table: {
     @setEvalBranchQuota(100_000);
     var sums: [threads]u128 = undefined;
-    for (&sums, 0..) |*sum, t| sum.* = tripled(@as(u128, t) << 64 | fmix64(t)) +% (1 << 40);
+    for (&sums, 0..) |*sum, t| sum.* = tripled((@as(u128, t) << 64) | fmix64(t)) +% (1 << 40);
     break :table sums;
 };

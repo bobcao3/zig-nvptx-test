@@ -95,7 +95,7 @@ fn at(words: anytype, index: usize, comptime T: type, comptime alignment: usize)
 /// alignment proves that the address is a multiple of the access size.
 pub fn vector_memory(out: anytype) void {
     const scratch = out[512..];
-    const words = scratch[(16 - @intFromPtr(scratch) % 16) % 16 / 4 ..];
+    const words = scratch[((16 - @intFromPtr(scratch) % 16) % 16) / 4 ..];
     for (0..64) |i| words[i] = @as(u32, @intCast(i)) *% 0x9e3779b9 +% 1;
     const Quad = extern struct { a: u32, b: u32, c: u32, d: u32 };
     at(words, 32, @Vector(4, u32), 16).* = at(words, 0, @Vector(4, u32), 16).*;

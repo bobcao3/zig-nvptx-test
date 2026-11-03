@@ -92,7 +92,7 @@ export fn cp_async_sizes(out: Out) callconv(.kernel) void {
     nv.cp_async.commitGroup();
     nv.cp_async.waitAll();
     expect(out, @src().line, shared_words[i] == words[0]);
-    expect(out, @src().line, shared_wide[i] == @as(u64, words[1]) << 32 | words[0]);
+    expect(out, @src().line, shared_wide[i] == (@as(u64, words[1]) << 32) | words[0]);
     expect(out, @src().line, same(shared_quads[i], words));
 
     shared_quads[i] = @splat(0);
@@ -198,7 +198,7 @@ export fn cp_async_mbarrier(out: Out) callconv(.kernel) void {
     nv.cp_async.mbarrierArriveNoinc(&barrier_other);
     const token_other = barrier_other.arrive();
     spin(&barrier_other, token_other);
-    expect(out, @src().line, shared_wide[i] == @as(u64, words[1]) << 32 | words[0]);
+    expect(out, @src().line, shared_wide[i] == (@as(u64, words[1]) << 32) | words[0]);
     group();
     if (i == 0) {
         barrier.inval();
@@ -473,7 +473,7 @@ export fn cache_policies(out: Out) callconv(.kernel) void {
                 const wide = cache.loadWithPolicy(.{ .operator = .cache_global_level }, view(Quad, out, first), policy);
                 expect(out, @src().line, sameBytes(wide, @as(Quad, words)));
                 const streamed = cache.loadNonCoherentWithPolicy(.cache_streaming, view(u64, out, first), policy);
-                expect(out, @src().line, streamed == @as(u64, words[1]) << 32 | words[0]);
+                expect(out, @src().line, streamed == (@as(u64, words[1]) << 32) | words[0]);
                 const hinted = cache.loadWithPolicy(.{ .l1_eviction_priority = .evict_last }, &out[first + 2], policy);
                 expect(out, @src().line, hinted == words[2]);
             }

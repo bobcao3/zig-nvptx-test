@@ -58,8 +58,8 @@ pub fn Gemm(comptime c: Tiling) type {
         @compileError("the warp tiles must divide the block tile");
     if (c.warp_m % 16 != 0 or c.warp_n % 16 != 0)
         @compileError("the warp tile must contain complete 16x16 matrix loads");
-    if (warps * 32 / row_chunks % 8 != 0 or c.block_m * row_chunks % (warps * 32) != 0 or
-        c.block_n * row_chunks % (warps * 32) != 0)
+    if ((warps * 32 / row_chunks) % 8 != 0 or (c.block_m * row_chunks) % (warps * 32) != 0 or
+        (c.block_n * row_chunks) % (warps * 32) != 0)
         @compileError("each work item must copy chunks of the same swizzled column");
     if (c.stages < 2) @compileError("the copy pipeline needs at least two shared buffers");
     return struct {
@@ -137,7 +137,7 @@ pub fn Gemm(comptime c: Tiling) type {
                 cp_async.commitGroup();
             }
             const warp_m = warp / (c.block_n / c.warp_n) * c.warp_m;
-            const warp_n = warp % (c.block_n / c.warp_n) * c.warp_n;
+            const warp_n = (warp % (c.block_n / c.warp_n)) * c.warp_n;
             const zero: @Vector(4, f32) = @splat(0);
             var accumulators: Accumulators = @splat(@splat(zero));
             cp_async.waitGroup(c.stages - 1);
@@ -197,7 +197,7 @@ pub fn Gemm(comptime c: Tiling) type {
         /// moves to chunk `x ^ y % row_chunks`, so that an `ldmatrix` matrix uses all 32 banks.
         inline fn swizzle(row: u32, column: u32) u32 {
             const slot = row * row_chunks + column;
-            return slot ^ (slot / 8 % row_chunks);
+            return slot ^ ((slot / 8) % row_chunks);
         }
 
         const Fragments = struct {
@@ -222,7 +222,7 @@ pub fn Gemm(comptime c: Tiling) type {
             // One `ldmatrix.x4` loads the two k halves of n rows 0-7 and then those of n rows 8-15.
             inline for (0..c.warp_n / 16) |j| {
                 const row = warp_n + @as(u32, j) * 16 + lane % 8 + lane / 16 * 8;
-                const column = k_step * 2 + lane / 8 % 2;
+                const column = k_step * 2 + (lane / 8) % 2;
                 const pair = nvptx.ldmatrix(.x4, false, &tiles.b[stage][swizzle(row, column)]);
                 fragments.b[j * 2] = .{ pair[0], pair[1] };
                 fragments.b[j * 2 + 1] = .{ pair[2], pair[3] };
@@ -251,7 +251,7 @@ pub fn Gemm(comptime c: Tiling) type {
             inline for (accumulators, 0..) |row_fragments, i| {
                 inline for (row_fragments, 0..) |fragment, j| {
                     const row = warp_m + @as(u32, i) * 16 + lane / 4;
-                    const column = warp_n + @as(u32, j) * 8 + lane % 4 * 2;
+                    const column = warp_n + @as(u32, j) * 8 + (lane % 4) * 2;
                     const top_index = @as(u64, row) * n + column;
                     const top: PairPointer = @ptrCast(@alignCast(&out[top_index]));
                     const bottom_index = top_index + 8 * @as(u64, n);

@@ -21,7 +21,7 @@ export fn tmem(out: [*]addrspace(.global) u32) callconv(.kernel) void {
         :
         : [slot] "r" (&slot),
         : .{ .memory = true });
-    const addr: TmemAddress = @enumFromInt(slot);
+    const addr: TmemAddress = @fromBackingInt(@intCast(slot));
     var regs: [128]u32 = undefined;
     asm volatile ("tcgen05.ld.sync.aligned.32x32b.x128.b32 %[r], [%[addr]];\ntcgen05.wait::ld.sync.aligned;"
         : [r] "=r" (regs),

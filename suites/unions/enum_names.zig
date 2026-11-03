@@ -33,15 +33,15 @@ fn run(out: h.Out) void {
     const t = h.tid();
     var k: u32 = 0;
     inline for (.{
-        .{ Dense, @as(Dense, @enumFromInt(3 -% t)) },
-        .{ Dense, @as(Dense, @enumFromInt(t)) },
+        .{ Dense, @as(Dense, @fromBackingInt(@intCast(3 -% t))) },
+        .{ Dense, @as(Dense, @fromBackingInt(@intCast(t))) },
         .{ Sparse, @as(Sparse, if (t == 0) .hundred else .one) },
         .{ Sparse, @as(Sparse, if (t == 0) .big else .one) },
         .{ Sparse, @as(Sparse, if (t == 0) .ten else .one) },
         .{ Signed, @as(Signed, if (t == 0) .min else .neg) },
         .{ Signed, @as(Signed, if (t == 0) .neg else .pos) },
-        .{ Open, @as(Open, @enumFromInt(1 +% t)) },
-        .{ Tiny, @as(Tiny, @enumFromInt(3 -% t)) },
+        .{ Open, @as(Open, @fromBackingInt(@intCast(1 +% t))) },
+        .{ Tiny, @as(Tiny, @fromBackingInt(@intCast(3 -% t))) },
         .{ Wide, @as(Wide, if (t == 0) .high else .low) },
     }) |pair| {
         const n = @tagName(pair[1]);
