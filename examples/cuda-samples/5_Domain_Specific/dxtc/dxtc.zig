@@ -44,9 +44,9 @@ const num_threads = 64; // The number of work items per work group.
 // not work, because different compilers produce different results for different targets due to
 // floating point arithmetic.
 
-const Color32 = packed struct(u32) { b: u8, g: u8, r: u8, a: u8 };
+const Color32 = bitpack struct(u32) { b: u8, g: u8, r: u8, a: u8 };
 
-const Color16 = packed struct(u16) { b: u5, g: u6, r: u5 };
+const Color16 = bitpack struct(u16) { b: u5, g: u6, r: u5 };
 
 const BlockDxt1 = extern struct {
     col0: Color16,

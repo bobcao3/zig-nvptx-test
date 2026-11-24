@@ -398,7 +398,7 @@ pub const ArrayDescriptor = extern struct {
     pub const c_type = "CUDA_ARRAY_DESCRIPTOR";
 };
 
-pub const ArrayFlags = packed struct(c_uint) {
+pub const ArrayFlags = bitpack struct(c_uint) {
     layered: bool = false,
     surface_ldst: bool = false,
     cubemap: bool = false,
@@ -516,7 +516,7 @@ pub const RawResourceDescriptor = extern struct {
     pub const c_type = "CUDA_RESOURCE_DESC";
 };
 
-pub const TextureFlags = packed struct(c_uint) {
+pub const TextureFlags = bitpack struct(c_uint) {
     read_as_integer: bool,
     normalized_coordinates: bool,
     reserved_low: u2 = 0,
@@ -1408,7 +1408,7 @@ test "every value, layout and function signature matches cuda.h" {
         switch (@typeInfo(decl)) {
             .@"enum" => if (@hasDecl(decl, "c_prefix")) try expectEnum(c, decl),
             .@"struct" => |info| {
-                if (info.layout == .@"packed" and @hasDecl(decl, "c_prefix")) try expectFlags(c, decl);
+                if (info.layout == .@"bitpack" and @hasDecl(decl, "c_prefix")) try expectFlags(c, decl);
                 if (@hasDecl(decl, "c_type")) try expectLayout(decl, @field(c, decl.c_type));
             },
             .error_set => |info| if (decl == DriverError) inline for (info.error_names.?) |error_name| {
@@ -1463,7 +1463,7 @@ fn expectAbi(comptime Ours: type, comptime Theirs: type) anyerror!void {
             try expectAbi(info.child, theirs.array.child);
         },
         .@"struct" => |info| {
-            if (info.layout == .@"packed") return expectAbi(info.backing_integer.?, Theirs);
+            if (info.layout == .@"bitpack") return expectAbi(info.backing_integer.?, Theirs);
             if (theirs != .@"struct") return error.SignatureMismatch;
             try expectLayout(Ours, Theirs);
         },

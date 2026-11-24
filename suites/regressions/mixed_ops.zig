@@ -167,7 +167,7 @@ pub fn pointer_views(out: anytype) void {
 const Quad = struct { a: u8, b: u8, c: u16 };
 
 pub fn packed_fields(out: anytype) void {
-    const Fields = packed struct(u32) { a: u8, b: u16, c: u8 };
+    const Fields = bitpack struct(u32) { a: u8, b: u16, c: u8 };
     var n: usize = 0;
     for (samples) |sample| {
         const x = low(operand(out, sample));

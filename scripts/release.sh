@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-bootstrap_version='0.18.0-dev.92+1e1964473'
+toolchain_version='0.18.0-dev.92+1e1964473'
 linux_dist='zig-nvptx-x86_64-linux-musl-x86_64_v3'
 macos_dist='zig-nvptx-aarch64-macos-none-apple_m1'
 
@@ -15,7 +15,7 @@ checkout_compiler() {
 
 download_toolchain() {
     local target=$1 checksum=$2
-    local name="zig+llvm+lld+clang-$target-$bootstrap_version"
+    local name="zig+llvm+lld+clang-$target-$toolchain_version"
     curl --fail --location --retry 3 --output "$RUNNER_TEMP/$name.tar.xz" \
         "https://ziglang.org/deps/$name.tar.xz"
     echo "$checksum  $RUNNER_TEMP/$name.tar.xz" | shasum -a 256 -c -
@@ -34,35 +34,35 @@ source_version() {
     python3 -c 'import re,sys; s=open("build.zig").read(); m=re.search(r"const zig_version: std.SemanticVersion = .\{ .major = (\d+), .minor = (\d+), .patch = (\d+) \};", s); assert m; print(".".join(m.groups()) + "-dev.0+" + sys.argv[1][:9])' "$SOURCE_REVISION"
 }
 
+configure_linux_compiler() {
+    local toolchain="$RUNNER_TEMP/zig+llvm+lld+clang-x86_64-linux-musl-$toolchain_version"
+    local target=x86_64-linux-musl cpu=x86_64_v3
+    export ZIG_GLOBAL_CACHE_DIR="$RUNNER_TEMP/host-global-cache"
+    export ZIG_LOCAL_CACHE_DIR="$RUNNER_TEMP/host-local-cache"
+    cmake -S . -B "$RUNNER_TEMP/bootstrap" -G Ninja \
+        -DCMAKE_PREFIX_PATH="$toolchain" -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_COMPILER="$toolchain/bin/zig;cc;-target;$target;-mcpu=$cpu" \
+        -DCMAKE_CXX_COMPILER="$toolchain/bin/zig;c++;-target;$target;-mcpu=$cpu" \
+        -DZIG_TARGET_TRIPLE="$target" -DZIG_TARGET_MCPU="$cpu" \
+        -DZIG_STATIC=ON -DZIG_NO_LIB=ON -DZIG_VERSION="$(source_version)" \
+        "$@"
+}
+
 build_linux() {
-    local toolchain="$RUNNER_TEMP/zig+llvm+lld+clang-x86_64-linux-musl-$bootstrap_version"
-    local version
     cd compiler-source
-    version=$(source_version)
-    export ZIG_GLOBAL_CACHE_DIR="$RUNNER_TEMP/zig-global-cache"
-    export ZIG_LOCAL_CACHE_DIR="$RUNNER_TEMP/zig-local-cache"
-    "$toolchain/bin/zig" build --zig-lib="$PWD/lib" \
-        --prefix "$RUNNER_TEMP/$linux_dist" --search-prefix "$toolchain" --maxrss 24000000000 \
-        -Dtarget=x86_64-linux-musl -Dcpu=x86_64_v3 -Doptimize=ReleaseFast \
-        -Dstatic-llvm -Duse-zig-libcxx -Dflat -Dno-langref -Dstrip \
-        -Dversion-string="$version" -j2
+    configure_linux_compiler -DZIG_NO_LIB=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/$linux_dist" \
+        '-DZIG_EXTRA_BUILD_ARGS=-Dflat;-Dno-langref;-j2'
+    cmake --build "$RUNNER_TEMP/bootstrap" --target install --parallel 2
     package_compiler "$linux_dist"
 }
 
 build_macos() {
-    local toolchain="$RUNNER_TEMP/zig+llvm+lld+clang-aarch64-macos-none-$bootstrap_version"
-    local linux_toolchain="$RUNNER_TEMP/zig+llvm+lld+clang-x86_64-linux-musl-$bootstrap_version"
-    local zig="$RUNNER_TEMP/host-compiler/bin/zig"
-    local version
+    local toolchain="$RUNNER_TEMP/zig+llvm+lld+clang-aarch64-macos-none-$toolchain_version"
+    local zig="$RUNNER_TEMP/bootstrap/stage3/bin/zig"
     cd compiler-source
-    version=$(source_version)
-    export ZIG_GLOBAL_CACHE_DIR="$RUNNER_TEMP/host-global-cache"
-    export ZIG_LOCAL_CACHE_DIR="$RUNNER_TEMP/host-local-cache"
-    "$linux_toolchain/bin/zig" build --zig-lib="$PWD/lib" \
-        --prefix "$RUNNER_TEMP/host-compiler" --search-prefix "$linux_toolchain" --maxrss 24000000000 \
-        -Dtarget=x86_64-linux-musl -Dcpu=x86_64_v3 -Doptimize=ReleaseFast \
-        -Dstatic-llvm -Duse-zig-libcxx -Dno-lib -Dstrip -Dversion-string="$version" -j2
-    rm -rf "$RUNNER_TEMP/host-local-cache" "$RUNNER_TEMP/host-global-cache" "$linux_toolchain"
+    configure_linux_compiler -DZIG_EXTRA_BUILD_ARGS=-j2
+    cmake --build "$RUNNER_TEMP/bootstrap" --target stage3 --parallel 2
+    rm -rf "$RUNNER_TEMP/host-local-cache" "$RUNNER_TEMP/host-global-cache"
     export ZIG_GLOBAL_CACHE_DIR="$RUNNER_TEMP/zig-global-cache"
     export ZIG_LOCAL_CACHE_DIR="$RUNNER_TEMP/zig-local-cache"
     "$zig" build --zig-lib="$PWD/lib" \
@@ -124,7 +124,7 @@ publish_release() {
     gh release create "$tag" "packages/$linux" "packages/$macos" packages/SHA256SUMS \
         --verify-tag --prerelease --title "Zig NVPTX $source_short $timestamp" \
         --notes "Compiler source: https://forge.bc3.moe/bob/zig-nvptx/commit/$SOURCE_REVISION
-Bootstrap: Zig $bootstrap_version with LLVM, Clang and LLD."
+Bootstrap: the source tree's CMake build with the Zig $toolchain_version toolchain."
 }
 
 case "${1:-}" in

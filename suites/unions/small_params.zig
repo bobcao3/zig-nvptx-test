@@ -1,7 +1,7 @@
 const h = @import("harness.zig");
 
 const Byte = enum(u8) { lo, mid, hi };
-const Flags = packed struct(u8) { a: bool, b: bool, c: u6 };
+const Flags = bitpack struct(u8) { a: bool, b: bool, c: u6 };
 
 noinline fn addByte(x: u8, y: u8) u8 {
     return x +% y;

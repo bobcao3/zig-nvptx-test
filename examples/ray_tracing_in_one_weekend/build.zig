@@ -2,7 +2,7 @@ const std = @import("std");
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
+    const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .fast });
     const ptxas = b.option([]const u8, "ptxas", "The CUDA assembler") orelse "ptxas";
     const device_target = b.resolveTargetQuery(std.Target.Query.parse(.{
         .arch_os_abi = "nvptx64-cuda",
@@ -16,7 +16,7 @@ pub fn build(b: *std.Build) void {
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/render.zig"),
             .target = device_target,
-            .optimize = .ReleaseFast,
+            .optimize = .fast,
             .imports = &.{.{ .name = "scene", .module = scene }},
         }),
     });

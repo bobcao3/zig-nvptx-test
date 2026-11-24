@@ -70,7 +70,7 @@ fn loadPgm(gpa: std.mem.Allocator, file: []const u8) !Image {
 }
 
 fn savePgm(gpa: std.mem.Allocator, io: std.Io, sub_path: []const u8, image: Image) !void {
-    const header = try std.fmt.allocPrint(gpa, "P5\n{d}\n{d}\n255\n", .{ image.width, image.height });
+    const header = try gpa.print("P5\n{d}\n{d}\n255\n", .{ image.width, image.height });
     defer gpa.free(header);
     const file = try gpa.alloc(u8, header.len + image.pixels.len);
     defer gpa.free(file);

@@ -1,6 +1,6 @@
 //! The data of the final scene of "Ray Tracing in One Weekend" and the vector functions that the
 //! host program and the kernels share. The host program builds the scene and the camera, and the
-//! kernels read them, so each type here has an `extern` or `packed` layout.
+//! kernels read them, so each type here has an `extern` or `bitpack` layout.
 
 const std = @import("std");
 
@@ -117,7 +117,7 @@ pub const Camera = extern struct {
     }
 };
 
-pub const Rgba8 = packed struct(u32) {
+pub const Rgba8 = bitpack struct(u32) {
     r: u8,
     g: u8,
     b: u8,

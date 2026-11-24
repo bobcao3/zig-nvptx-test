@@ -2,7 +2,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 
 pub const gpu = builtin.cpu.arch.isNvptx();
-pub const device_cc: std.builtin.CallingConvention = if (gpu) .nvptx_device else .c;
+pub const device_cc: std.lang.CallingConvention = if (gpu) .nvptx_device else .c;
 pub const Out = if (gpu) [*]addrspace(.global) u32 else [*]u32;
 
 /// A value that the compiler cannot see through on the GPU.

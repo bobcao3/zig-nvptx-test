@@ -1,7 +1,7 @@
 /// A TMEM address that `tcgen05.alloc` returns.
 const TmemAddress = enum(u32) { _ };
 
-const MatrixDescriptor = packed struct(u64) {
+const MatrixDescriptor = bitpack struct(u64) {
     start: u14,
     unused0: u2 = 0,
     leading: u14,

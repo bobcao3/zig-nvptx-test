@@ -442,7 +442,7 @@ const Demangler = struct {
         const digits = d.text[start..d.index];
         if (digits.len == 0 or !d.eat('E')) return error.Unsupported;
         if (boolean) return if (std.mem.eql(u8, digits, "0")) "false" else "true";
-        return if (negative) try std.fmt.allocPrint(d.arena, "-{s}", .{digits}) else digits;
+        return if (negative) try d.arena.print("-{s}", .{digits}) else digits;
     }
 
     fn builtinOrSourceName(d: *Demangler) Error![]const u8 {

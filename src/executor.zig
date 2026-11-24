@@ -178,9 +178,9 @@ pub fn main(init: std.process.Init) !void {
 /// Runs ptxas on the module for the architecture of its `.target` directive, so that the report
 /// names the line that ptxas rejects.
 fn validate(io: Io, arena: std.mem.Allocator, ptxas: []const u8, path: []const u8, sm: Sm) !void {
-    const cubin_path = try std.fmt.allocPrint(arena, "{s}.cubin", .{path});
+    const cubin_path = try arena.print("{s}.cubin", .{path});
     defer Io.Dir.cwd().deleteFile(io, cubin_path) catch {};
-    const arch_arg = try std.fmt.allocPrint(arena, "-arch={f}", .{sm});
+    const arch_arg = try arena.print("-arch={f}", .{sm});
     const result = std.process.run(arena, io, .{
         .argv = &.{ ptxas, arch_arg, path, "-o", cubin_path },
     }) catch |err| fatal("unable to run {s}: {t}", .{ ptxas, err });
@@ -285,11 +285,12 @@ fn mainTerminal(
                 std.debug.print("FAIL (trap: {s})\n", .{err});
                 if (counts.next == count) break;
                 // A trap leaves the CUDA context unusable, so a new process runs the remaining tests.
-                const resume_arg = try std.fmt.allocPrint(arena, "--resume={d},{d},{d},{d}", .{
+                const resume_arg = try arena.print("--resume={d},{d},{d},{d}", .{
                     counts.next, counts.ok, counts.skip, counts.fail,
                 });
                 const self_exe = try std.process.executablePathAlloc(io, arena);
                 var child = try std.process.spawn(io, .{ .argv = &.{ self_exe, ptx_path, resume_arg } });
+                errdefer child.kill(io);
                 const term = try child.wait(io);
                 std.process.exit(switch (term) {
                     .exited => |code| code,

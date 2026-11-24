@@ -107,7 +107,7 @@ pub fn main(init: std.process.Init) !void {
         .zig = zig.?,
         .executor = executor.?,
         .test_runner = test_runner.?,
-        .ptxas_arg = if (ptxas) |path| try std.fmt.allocPrint(arena, "--ptxas={s}", .{path}) else null,
+        .ptxas_arg = if (ptxas) |path| try arena.print("--ptxas={s}", .{path}) else null,
         .rows = undefined,
     };
     var out: Io.Writer.Allocating = .init(arena);
@@ -117,7 +117,7 @@ pub fn main(init: std.process.Init) !void {
         const rows = try arena.alloc(Row, unique_len);
         for (rows, paths.items[0..unique_len]) |*row, path| row.* = .{ .path = path };
         job.rows = rows;
-        job.mcpu_arg = try std.fmt.allocPrint(arena, "-mcpu={s}", .{mcpu});
+        job.mcpu_arg = try arena.print("-mcpu={s}", .{mcpu});
         job.next.store(0, .monotonic);
         std.debug.print("{s}\n", .{mcpu});
         var group: Io.Group = .init;
@@ -134,7 +134,7 @@ fn defaultTargets(arena: std.mem.Allocator) ![]const []const u8 {
     const cuda = Cuda.Raw.load() catch return &.{"sm_80"};
     cuda.initDevice();
     const capability = cuda.computeCapability();
-    const own = try std.fmt.allocPrint(arena, "sm_{d}{d}", .{ capability.major, capability.minor });
+    const own = try arena.print("sm_{d}{d}", .{ capability.major, capability.minor });
     if (std.mem.eql(u8, own, "sm_80")) return &.{"sm_80"};
     const both = try arena.alloc([]const u8, 2);
     both[0] = "sm_80";
@@ -216,7 +216,7 @@ fn worker(job: *Job) void {
 
 fn classify(job: *Job, arena: std.mem.Allocator, row: *Row) !void {
     const io = job.io;
-    const test_path = try std.fmt.allocPrint(arena, "test/{s}", .{row.path});
+    const test_path = try arena.print("test/{s}", .{row.path});
     var timed_out = false;
     const output: []const u8 = output: {
         var argv: std.ArrayList([]const u8) = .empty;
@@ -292,7 +292,7 @@ fn classify(job: *Job, arena: std.mem.Allocator, row: *Row) !void {
 
     if (!ran and (panic_line != null or std.mem.find(u8, output, "Compiler crash context") != null)) {
         row.status = "compiler crash";
-        var text = try std.fmt.allocPrint(arena, "{s} ({s})", .{
+        var text = try arena.print("{s} ({s})", .{
             panic_line orelse "",
             std.mem.trim(u8, context_line, " "),
         });
@@ -300,7 +300,7 @@ fn classify(job: *Job, arena: std.mem.Allocator, row: *Row) !void {
             if (std.mem.find(u8, line, "src/")) |start| {
                 const location = line[start..];
                 const end = std.mem.findScalarPos(u8, location, (std.mem.findScalar(u8, location, ':') orelse 0) + 1, ':') orelse location.len;
-                text = try std.fmt.allocPrint(arena, "{s} at {s}", .{ text, location[0..end] });
+                text = try arena.print("{s} at {s}", .{ text, location[0..end] });
             }
         }
         row.first_error = text;
@@ -321,9 +321,9 @@ fn classify(job: *Job, arena: std.mem.Allocator, row: *Row) !void {
         row.status = "yes";
         const fail = fail_line orelse "";
         if (timed_out) {
-            row.first_error = try std.fmt.allocPrint(arena, "timeout; {s}", .{fail});
+            row.first_error = try arena.print("timeout; {s}", .{fail});
         } else if (!finished) {
-            row.first_error = try std.fmt.allocPrint(arena, "executor did not finish; {s}", .{fail});
+            row.first_error = try arena.print("executor did not finish; {s}", .{fail});
         } else {
             row.first_error = fail;
         }
@@ -360,7 +360,7 @@ fn trimPath(line: []const u8) []const u8 {
 /// change from run to run.
 fn trimPtxPath(arena: std.mem.Allocator, line: []const u8) ![]const u8 {
     const comma = std.mem.find(u8, line, ", line ") orelse return line;
-    return std.fmt.allocPrint(arena, "ptxas test.ptx{s}", .{line[comma..]});
+    return arena.print("ptxas test.ptx{s}", .{line[comma..]});
 }
 
 fn allDigits(text: []const u8) bool {

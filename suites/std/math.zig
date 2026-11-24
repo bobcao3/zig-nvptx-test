@@ -8,11 +8,11 @@ const Out = [*]addrspace(.global) u32;
 const Checks = struct {
     first: u32 = 0,
 
-    fn expect(checks: *Checks, at: std.builtin.SourceLocation, ok: bool) void {
+    fn expect(checks: *Checks, at: std.lang.SourceLocation, ok: bool) void {
         if (!ok and checks.first == 0) checks.first = at.line;
     }
 
-    fn expectBits(checks: *Checks, at: std.builtin.SourceLocation, expected: anytype, actual: anytype) void {
+    fn expectBits(checks: *Checks, at: std.lang.SourceLocation, expected: anytype, actual: anytype) void {
         checks.expect(at, bits(expected) == bits(actual));
     }
 

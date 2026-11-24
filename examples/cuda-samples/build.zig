@@ -10,7 +10,7 @@ const std = @import("std");
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const kernel_optimize = b.option(std.builtin.Optimize, "kernel-optimize", "The optimization mode of the kernels") orelse .fast;
+    const kernel_optimize = b.option(std.lang.Optimize, "kernel-optimize", "The optimization mode of the kernels") orelse .fast;
     // nvcc writes the PTX version of its own toolkit; sm_80 alone would mean PTX 7.0.
     const gpu = b.option([]const u8, "gpu", "The GPU architecture and PTX version that the PTX code targets") orelse "sm_80+ptx78";
     const cuda_bin = b.option([]const u8, "cuda-bin", "The bin directory of the CUDA toolkit whose nvcc, ptxas and nvdisasm compare-nvcc runs (default: the directory of nvcc in PATH)");
@@ -159,8 +159,8 @@ const Compare = struct {
     upstream: *std.Build.Dependency,
     nvcc: std.Build.LazyPath,
     arch: []const u8,
-    kernel_optimize: std.builtin.Optimize,
-    host_optimize: std.builtin.Optimize,
+    kernel_optimize: std.lang.Optimize,
+    host_optimize: std.lang.Optimize,
 };
 
 fn addCompareNvcc(b: *std.Build, step: *std.Build.Step, compare: Compare, samples: []const Sample) void {
@@ -258,7 +258,7 @@ fn upstreamSources(b: *std.Build, upstream: *std.Build.Dependency, sub_path: []c
         std.process.fatal("unable to open {s} of the upstream samples: {t}", .{ sub_path, err });
     defer dir.close(io);
     var walker = dir.walk(b.allocator) catch @panic("OOM");
-    defer walker.deinit();
+    defer walker.deinit(io);
     var sources: std.ArrayList([]const u8) = .empty;
     while (walker.next(io) catch |err| std.process.fatal("unable to list {s} of the upstream samples: {t}", .{ sub_path, err })) |entry| {
         if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, ".cu")) continue;

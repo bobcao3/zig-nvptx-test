@@ -183,7 +183,7 @@ pub fn main(init: std.process.Init) !void {
         if (sm.loadsOn(capability.major, capability.minor)) {
             device = .{ .cuda = cuda, .module = cuda.loadModule(ptx, path, link_paths.items) };
         } else {
-            skip_reason = try std.fmt.allocPrint(arena, "needs {f}", .{sm});
+            skip_reason = try arena.print("needs {f}", .{sm});
         }
     } else |_| {}
     if (listen) return serve(io, arena, if (device) |*d| d else null, cases.items);

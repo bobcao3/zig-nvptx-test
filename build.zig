@@ -131,7 +131,7 @@ const Tools = struct {
     fuzz_check: *std.Build.Step.Compile,
 };
 
-fn addTools(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) Tools {
+fn addTools(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) Tools {
     const cuda = b.createModule(.{
         .root_source_file = b.path("cuda.zig"),
         .target = target,
@@ -442,7 +442,7 @@ fn addComparedGroups(suite: *Suite, dir: []const u8, groups: []const []const u8,
             .root_module = b.createModule(.{
                 .root_source_file = b.path(b.fmt("suites/{s}/{s}_host.zig", .{ dir, group })),
                 .target = b.graph.host,
-                .optimize = .ReleaseFast,
+                .optimize = .fast,
             }),
         });
         const kernels_file = b.fmt("suites/{s}/{s}_kernels.zig", .{ dir, group });
@@ -550,19 +550,19 @@ fn hostWords(b: *std.Build, file: []const u8, defs_file: ?[]const u8) std.Build.
     const root_module = b.createModule(.{
         .root_source_file = main,
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
     });
     root_module.addImport("test", b.createModule(.{
         .root_source_file = b.path(file),
         .target = b.graph.host,
-        .optimize = .Debug,
+        .optimize = .debug,
     }));
     if (defs_file) |defs| root_module.addObject(b.addObject(.{
         .name = std.fs.path.stem(defs),
         .root_module = b.createModule(.{
             .root_source_file = b.path(defs),
             .target = b.graph.host,
-            .optimize = .Debug,
+            .optimize = .debug,
         }),
     }));
     const exe = b.addExecutable(.{ .name = std.fs.path.stem(file), .root_module = root_module });

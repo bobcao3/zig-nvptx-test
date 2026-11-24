@@ -24,10 +24,10 @@ const Plain = union {
     pair: Pair,
 };
 
-const Packed = packed union {
+const Packed = bitpack union {
     u: u32,
     f: f32,
-    fields: packed struct { low: u8, high: u24 },
+    fields: bitpack struct { low: u8, high: u24 },
 };
 
 const Aligned = union(enum) {

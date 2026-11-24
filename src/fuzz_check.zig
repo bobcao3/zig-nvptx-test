@@ -74,10 +74,10 @@ pub fn main(init: std.process.Init) !void {
     var minor: c_int = undefined;
     cuda.check(cuda.cuDeviceGetAttribute(&major, .compute_capability_major, device), "cuDeviceGetAttribute");
     cuda.check(cuda.cuDeviceGetAttribute(&minor, .compute_capability_minor, device), "cuDeviceGetAttribute");
-    const arch = try std.fmt.allocPrint(arena, "sm_{d}{d}", .{ major, minor });
+    const arch = try arena.print("sm_{d}{d}", .{ major, minor });
 
     if (args.len == 2 and std.mem.eql(u8, args[1], "--arch")) {
-        try Io.File.stdout().writeStreamingAll(io, try std.fmt.allocPrint(arena, "{s}\n", .{arch}));
+        try Io.File.stdout().writeStreamingAll(io, try arena.print("{s}\n", .{arch}));
         return;
     }
     if (args.len < 5) fatal(usage, .{});
@@ -87,9 +87,9 @@ pub fn main(init: std.process.Init) !void {
     const kernels = args[4..];
     var report: Report = .{ .io = io };
 
-    const cubin_path = try std.fmt.allocPrint(arena, "{s}.cubin", .{ptx_path});
+    const cubin_path = try arena.print("{s}.cubin", .{ptx_path});
     const assembled = try std.process.run(arena, io, .{
-        .argv = &.{ ptxas, try std.fmt.allocPrint(arena, "-arch={s}", .{arch}), ptx_path, "-o", cubin_path },
+        .argv = &.{ ptxas, try arena.print("-arch={s}", .{arch}), ptx_path, "-o", cubin_path },
     });
     if (!assembled.term.eql(.success) or assembled.stderr.len != 0) {
         try report.line(.ptxas_error, "-", assembled.stderr);
@@ -108,7 +108,7 @@ pub fn main(init: std.process.Init) !void {
     var module: ?*anyopaque = null;
     const loaded = cuda.cuModuleLoadDataEx(&module, image.ptr, options.len, &options, &option_values);
     if (loaded != 0) {
-        const message = try std.fmt.allocPrint(arena, "cuModuleLoadDataEx: {s} {s}", .{
+        const message = try arena.print("cuModuleLoadDataEx: {s} {s}", .{
             cuda.errorName(loaded), std.mem.sliceTo(&log, 0),
         });
         try report.line(.gpu_fault, "-", message);
@@ -127,7 +127,7 @@ pub fn main(init: std.process.Init) !void {
         var function: ?*anyopaque = null;
         const found = cuda.cuModuleGetFunction(&function, module, name);
         if (found != 0) {
-            const message = try std.fmt.allocPrint(arena, "cuModuleGetFunction: {s}", .{cuda.errorName(found)});
+            const message = try arena.print("cuModuleGetFunction: {s}", .{cuda.errorName(found)});
             try report.line(.gpu_fault, name, message);
             report.exit();
         }
@@ -165,7 +165,7 @@ fn compare(arena: std.mem.Allocator, report: *Report, kernel: []const u8, gpu: [
         if (first == null) first = r;
     }
     const r = first orelse return report.line(.pass, kernel, "");
-    const message = try std.fmt.allocPrint(arena, "{d} rows differ; row {d}: gpu 0x{x} comptime 0x{x}", .{
+    const message = try arena.print("{d} rows differ; row {d}: gpu 0x{x} comptime 0x{x}", .{
         differ, r, gpu[r], expected[r],
     });
     try report.line(.mismatch, kernel, message);
