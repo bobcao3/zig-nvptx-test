@@ -6,6 +6,10 @@
             .url = "git+https://github.com/NVIDIA/cuda-samples?ref=v13.4#5443602d89ed99aede2e4b7bf329daddeadb320e",
             .hash = "N-V-__8AAASN4gwLMthgQEv7oeBy5qsKvN-oxMOg82tdrAmP",
         },
+        .translate_c = .{
+            .url = "git+https://codeberg.org/ziglang/translate-c#97e75c54c6a70c7edd0f80ed138c7501f7e6bfdb",
+            .hash = "translate_c-3.0.0-dev.5-Q_BUWrNrBwAUdJRx9GiviM-EpTLd5J3WfRCBdKTnevvD",
+        },
     },
     .fingerprint = 0x3080dea83a086de9,
     .minimum_zig_version = "0.18.0-dev",

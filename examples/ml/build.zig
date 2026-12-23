@@ -74,10 +74,10 @@ pub fn build(b: *std.Build) void {
 
         for (example.architectures) |arch| {
             const assemble = b.addSystemCommand(&.{ ptxas, b.fmt("-arch={s}", .{arch}) });
-            assemble.addFileArg(ptx);
+            assemble.addFileArg2(ptx, .{});
             assemble.addArg("-o");
             const cubin_name = b.fmt("{s}.{s}.cubin", .{ example.kernel_stem, arch });
-            const cubin = assemble.addOutputFileArg(cubin_name);
+            const cubin = assemble.addOutputFileArg2(cubin_name, .{});
             build_example.dependOn(&b.addInstallFile(cubin, b.pathJoin(&.{ install_dir, cubin_name })).step);
         }
     }

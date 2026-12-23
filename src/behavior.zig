@@ -144,7 +144,7 @@ fn defaultTargets(arena: std.mem.Allocator) ![]const []const u8 {
 
 fn writeSection(arena: std.mem.Allocator, w: *Io.Writer, mcpu: []const u8, rows: []const Row) !void {
     var totals: [3]u32 = @splat(0);
-    var statuses: std.StringArrayHashMapUnmanaged(u32) = .empty;
+    var statuses: std.array_hash_map.String(u32) = .empty;
     for (rows) |row| {
         totals[0] += row.passed;
         totals[1] += row.skipped;

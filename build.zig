@@ -68,9 +68,9 @@ pub fn build(b: *std.Build) void {
     });
     for (behavior_targets orelse &.{}) |target_name| behavior.addArg(b.fmt("--mcpu={s}", .{target_name}));
     if (ptxas) |path| behavior.addArg(b.fmt("--ptxas={s}", .{path}));
-    behavior.addPrefixedArtifactArg("--executor=", tools.executor);
-    behavior.addPrefixedFileArg("--test-runner=", b.path("src/test_runner.zig"));
-    const table = behavior.addPrefixedOutputFileArg("--out=", "behavior.md");
+    behavior.addArtifactArg2(tools.executor, .{ .prefix = "--executor=" });
+    behavior.addFileArg2(b.path("src/test_runner.zig"), .{ .prefix = "--test-runner=" });
+    const table = behavior.addOutputFileArg2("behavior.md", .{ .prefix = "--out=" });
     behavior.addPassthruArgs();
     behavior_step.dependOn(&b.addInstallFile(table, "behavior.md").step);
 }
@@ -259,21 +259,21 @@ const Suite = struct {
             if (std.mem.endsWith(u8, name, ".zig")) run.addFileInput(b.path(b.pathJoin(&.{ dir, name })));
         }
         run.addArgs(&.{ b.fmt("-mcpu={s}", .{cpu}), b.fmt("-O{s}", .{optimize}) });
-        const ptx = run.addPrefixedOutputFileArg("-femit-bin=", b.fmt("{s}.ptx", .{stem}));
-        run.addFileArg(b.path(file));
+        const ptx = run.addOutputFileArg2(b.fmt("{s}.ptx", .{stem}), .{ .prefix = "-femit-bin=" });
+        run.addFileArg2(b.path(file), .{});
         run.expectExitCode(0);
 
         const ptxas = suite.ptxas orelse {
             suite.step.dependOn(&run.step);
             return ptx;
         };
-        const check = b.addSystemCommand(&.{ptxas});
+        const check = b.addSystemCommand(&.{ ptxas, "--suppress-stack-size-warning" });
         check.setName(b.fmt("ptxas {s} {s} {s}", .{ file, cpu, optimize }));
         if (ptxas_relocatable) check.addArg("-c");
         check.addArg(b.fmt("-arch={s}", .{archOf(cpu)}));
-        check.addFileArg(ptx);
+        check.addFileArg2(ptx, .{});
         check.addArg("-o");
-        _ = check.addOutputFileArg(b.fmt("{s}.cubin", .{stem}));
+        _ = check.addOutputFileArg2(b.fmt("{s}.cubin", .{stem}), .{});
         check.expectExitCode(0);
         suite.step.dependOn(&check.step);
         return ptx;
@@ -286,9 +286,9 @@ const Suite = struct {
         const check = b.addSystemCommand(&.{ ptxas, "--warn-on-local-memory-usage", "--warn-on-spills", "--warning-as-error" });
         check.setName(b.fmt("ptxas registers {s} {s} {s}", .{ file, cpu, optimize }));
         check.addArg(b.fmt("-arch={s}", .{archOf(cpu)}));
-        check.addFileArg(ptx);
+        check.addFileArg2(ptx, .{});
         check.addArg("-o");
-        _ = check.addOutputFileArg(b.fmt("{s}.cubin", .{std.fs.path.stem(file)}));
+        _ = check.addOutputFileArg2(b.fmt("{s}.cubin", .{std.fs.path.stem(file)}), .{});
         check.expectExitCode(0);
         suite.step.dependOn(&check.step);
     }
@@ -303,7 +303,7 @@ const Suite = struct {
         run.setName(b.fmt("gpu {s}", .{name}));
         run.has_side_effects = true;
         run.enableTestRunnerMode();
-        run.addFileArg(ptx);
+        run.addFileArg2(ptx, .{});
         suite.step.dependOn(&run.step);
         return run;
     }
@@ -314,7 +314,7 @@ const Suite = struct {
 
     fn expectFile(run: *std.Build.Step.Run, kernel: []const u8, words: std.Build.LazyPath) void {
         run.addArgs(&.{ "expect", kernel });
-        run.addPrefixedFileArg("@", words);
+        run.addFileArg2(words, .{ .prefix = "@" });
     }
 };
 
@@ -467,7 +467,7 @@ fn addComparedGroups(suite: *Suite, dir: []const u8, groups: []const []const u8,
 /// Returns the names of the functions that `file` declares with `export fn`.
 fn exportedFunctions(b: *std.Build, file: []const u8) []const []const u8 {
     b.dependOnFileContents(b.path(file));
-    const path = b.root.join(b.allocator, file) catch @panic("OOM");
+    const path = b.root().join(b.allocator, file) catch @panic("OOM");
     const source = path.root_dir.handle.readFileAlloc(b.graph.io, path.sub_path, b.allocator, .unlimited) catch |err|
         std.process.fatal("unable to read {s}: {t}", .{ file, err });
     var names: std.ArrayList([]const u8) = .empty;
@@ -530,7 +530,7 @@ fn addUnionSuite(suite: *Suite) void {
                 const defs_ptx = if (has_defs) suite.compile(defs_file, cpu, optimize, true) else null;
                 const ptx = suite.compile(file, cpu, optimize, has_defs);
                 const run = suite.launch(b.fmt("unions {s} {s} {s}", .{ name, cpu, optimize }), ptx);
-                if (defs_ptx) |defs| run.addPrefixedFileArg("--link=", defs);
+                if (defs_ptx) |defs| run.addFileArg2(defs, .{ .prefix = "--link=" });
                 Suite.expectFile(run, "kernel", words);
             }
         }
@@ -572,7 +572,7 @@ fn hostWords(b: *std.Build, file: []const u8, defs_file: ?[]const u8) std.Build.
 fn listDir(b: *std.Build, sub_path: []const u8) []const []const u8 {
     const io = b.graph.io;
     b.dependOnDirectoryContents(b.path(sub_path));
-    const path = b.root.join(b.allocator, sub_path) catch @panic("OOM");
+    const path = b.root().join(b.allocator, sub_path) catch @panic("OOM");
     var dir = path.root_dir.handle.openDir(io, path.sub_path, .{ .iterate = true }) catch |err|
         std.process.fatal("unable to open {s}: {t}", .{ sub_path, err });
     defer dir.close(io);

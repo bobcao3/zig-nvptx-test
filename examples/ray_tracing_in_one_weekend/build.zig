@@ -22,9 +22,9 @@ pub fn build(b: *std.Build) void {
     });
     const ptx = kernel.getEmittedBin();
     const assemble = b.addSystemCommand(&.{ ptxas, "-arch=sm_80" });
-    assemble.addFileArg(ptx);
+    assemble.addFileArg2(ptx, .{});
     assemble.addArg("-o");
-    _ = assemble.addOutputFileArg("render.cubin");
+    _ = assemble.addOutputFileArg2("render.cubin", .{});
 
     const cuda = b.createModule(.{
         .root_source_file = b.path("../../cuda.zig"),

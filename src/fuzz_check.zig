@@ -89,7 +89,8 @@ pub fn main(init: std.process.Init) !void {
 
     const cubin_path = try arena.print("{s}.cubin", .{ptx_path});
     const assembled = try std.process.run(arena, io, .{
-        .argv = &.{ ptxas, try arena.print("-arch={s}", .{arch}), ptx_path, "-o", cubin_path },
+        // The module may contain recursive or indirect calls, and this harness sets `stack_size`.
+        .argv = &.{ ptxas, "--suppress-stack-size-warning", try arena.print("-arch={s}", .{arch}), ptx_path, "-o", cubin_path },
     });
     if (!assembled.term.eql(.success) or assembled.stderr.len != 0) {
         try report.line(.ptxas_error, "-", assembled.stderr);

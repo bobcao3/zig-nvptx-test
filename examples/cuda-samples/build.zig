@@ -6,6 +6,7 @@
 //! PTX of its kernels.
 
 const std = @import("std");
+const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -36,6 +37,14 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(cuda_test).step);
     const header_step = b.step("test-cuda-header", "Check the CUDA bindings against cuda.h");
     if (cudaHeader(b)) |header| {
+        const translate_c = b.dependency("translate_c", .{
+            .optimize = optimize,
+        });
+        const cuda_h: Translator = .init(b, translate_c, .{
+            .c_source_file = .{ .cwd_relative = header },
+            .target = target,
+            .optimize = optimize,
+        });
         const header_test = b.addTest(.{ .root_module = b.createModule(.{
             .root_source_file = b.path("../../cuda.zig"),
             .target = target,
@@ -43,11 +52,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = target.result.os.tag == .linux,
             .imports = &.{.{
                 .name = "cuda_h",
-                .module = b.addTranslateC(.{
-                    .root_source_file = .{ .cwd_relative = header },
-                    .target = target,
-                    .optimize = optimize,
-                }).createModule(),
+                .module = cuda_h.mod,
             }},
         }) });
         const run_header_test = b.addRunArtifact(header_test);
@@ -177,7 +182,7 @@ fn addCompareNvcc(b: *std.Build, step: *std.Build.Step, compare: Compare, sample
         }),
     });
     const report = b.addRunArtifact(tool);
-    const report_file = report.addPrefixedOutputFileArg("--out=", "nvcc-compare.md");
+    const report_file = report.addOutputFileArg2("nvcc-compare.md", .{ .prefix = "--out=" });
     const check = b.addRunArtifact(tool);
     check.addArg("--check");
     const runs = [_]*std.Build.Step.Run{ report, check };
@@ -203,16 +208,16 @@ fn addCompareNvcc(b: *std.Build, step: *std.Build.Step, compare: Compare, sample
         }
         for (sources) |source| {
             const nvcc = std.Build.Step.Run.create(b, b.fmt("nvcc {s}", .{source}));
-            nvcc.addFileArg(compare.nvcc);
+            nvcc.addFileArg2(compare.nvcc, .{});
             nvcc.addArgs(&nvcc_flags);
             nvcc.addArg(b.fmt("-arch=compute_{s}", .{arch_number}));
-            nvcc.addPrefixedDirectoryArg("-I", compare.upstream.path("Common"));
-            nvcc.addPrefixedDirectoryArg("-I", compare.upstream.path(sample_dir));
+            nvcc.addDirectoryArg2(compare.upstream.path("Common"), .{ .prefix = "-I" });
+            nvcc.addDirectoryArg2(compare.upstream.path(sample_dir), .{ .prefix = "-I" });
             const inc = b.pathJoin(&.{ sample_dir, "inc" });
-            if (upstreamHas(b, compare.upstream, inc)) nvcc.addPrefixedDirectoryArg("-I", compare.upstream.path(inc));
+            if (upstreamHas(b, compare.upstream, inc)) nvcc.addDirectoryArg2(compare.upstream.path(inc), .{ .prefix = "-I" });
             nvcc.addArg("-o");
-            const ptx = nvcc.addOutputFileArg(b.fmt("{s}.ptx", .{std.fs.path.stem(source)}));
-            nvcc.addFileArg(compare.upstream.path(source));
+            const ptx = nvcc.addOutputFileArg2(b.fmt("{s}.ptx", .{std.fs.path.stem(source)}), .{});
+            nvcc.addFileArg2(compare.upstream.path(source), .{});
             const module = assemble(b, ptxas, nvdisasm, compare.arch, ptx, source);
             for (runs) |run| addModule(run, "--nvcc", module);
         }
@@ -230,14 +235,14 @@ const Module = struct {
 /// Assembles `ptx` with `ptxas -v` and disassembles the result with `nvdisasm`.
 fn assemble(b: *std.Build, ptxas: std.Build.LazyPath, nvdisasm: std.Build.LazyPath, arch: []const u8, ptx: std.Build.LazyPath, label: []const u8) Module {
     const assembler = std.Build.Step.Run.create(b, b.fmt("ptxas {s}", .{label}));
-    assembler.addFileArg(ptxas);
+    assembler.addFileArg2(ptxas, .{});
     assembler.addArgs(&.{ b.fmt("-arch={s}", .{arch}), "-v", "-o" });
-    const cubin = assembler.addOutputFileArg("module.cubin");
-    assembler.addFileArg(ptx);
+    const cubin = assembler.addOutputFileArg2("module.cubin", .{});
+    assembler.addFileArg2(ptx, .{});
     const disassembler = std.Build.Step.Run.create(b, b.fmt("nvdisasm {s}", .{label}));
-    disassembler.addFileArg(nvdisasm);
+    disassembler.addFileArg2(nvdisasm, .{});
     disassembler.addArg("-c");
-    disassembler.addFileArg(cubin);
+    disassembler.addFileArg2(cubin, .{});
     return .{
         .info = assembler.captureStdErr(.{ .basename = "ptxas.txt" }),
         .sass = disassembler.captureStdOut(.{ .basename = "sass.txt" }),
@@ -246,14 +251,14 @@ fn assemble(b: *std.Build, ptxas: std.Build.LazyPath, nvdisasm: std.Build.LazyPa
 
 fn addModule(run: *std.Build.Step.Run, side: []const u8, module: Module) void {
     run.addArg(side);
-    run.addFileArg(module.info);
-    run.addFileArg(module.sass);
+    run.addFileArg2(module.info, .{});
+    run.addFileArg2(module.sass, .{});
 }
 
 /// Returns the sorted paths of the `.cu` files under `sub_path` of the upstream samples.
 fn upstreamSources(b: *std.Build, upstream: *std.Build.Dependency, sub_path: []const u8) []const []const u8 {
     const io = b.graph.io;
-    const path = upstream.builder.root.join(b.allocator, sub_path) catch @panic("OOM");
+    const path = upstream.package.root.join(b.allocator, sub_path) catch @panic("OOM");
     var dir = path.root_dir.handle.openDir(io, path.sub_path, .{ .iterate = true }) catch |err|
         std.process.fatal("unable to open {s} of the upstream samples: {t}", .{ sub_path, err });
     defer dir.close(io);
@@ -271,22 +276,32 @@ fn upstreamSources(b: *std.Build, upstream: *std.Build.Dependency, sub_path: []c
 fn addUpstreamData(b: *std.Build, upstream: *std.Build.Dependency, host: *std.Build.Module, sample_dir: []const u8) void {
     const data_dir = b.pathJoin(&.{ "cpp", sample_dir, "data" });
     if (!upstreamHas(b, upstream, data_dir)) return;
-    for (listDir(upstream.builder, data_dir, .file)) |file| {
+    for (listDirPath(b, upstream.package.root, upstream.path(data_dir), data_dir, .file)) |file| {
         host.addAnonymousImport(file, .{ .root_source_file = upstream.path(b.pathJoin(&.{ data_dir, file })) });
     }
 }
 
 fn upstreamHas(b: *std.Build, upstream: *std.Build.Dependency, sub_path: []const u8) bool {
-    const path = upstream.builder.root.join(b.allocator, sub_path) catch @panic("OOM");
+    const path = upstream.package.root.join(b.allocator, sub_path) catch @panic("OOM");
     path.root_dir.handle.access(b.graph.io, path.sub_path, .{}) catch return false;
     return true;
 }
 
 /// Returns the sorted names of the entries of `kind` in the directory `sub_path` of the build root.
 fn listDir(b: *std.Build, sub_path: []const u8, kind: std.Io.File.Kind) []const []const u8 {
+    return listDirPath(b, b.root(), b.path(sub_path), sub_path, kind);
+}
+
+fn listDirPath(
+    b: *std.Build,
+    dir_root: std.Build.Cache.Path,
+    lazy_path: std.Build.LazyPath,
+    sub_path: []const u8,
+    kind: std.Io.File.Kind,
+) []const []const u8 {
     const io = b.graph.io;
-    b.dependOnDirectoryContents(b.path(sub_path));
-    const path = b.root.join(b.allocator, sub_path) catch @panic("OOM");
+    b.dependOnDirectoryContents(lazy_path);
+    const path = dir_root.join(b.allocator, sub_path) catch @panic("OOM");
     var dir = path.root_dir.handle.openDir(io, path.sub_path, .{ .iterate = true }) catch |err|
         std.process.fatal("unable to open {s}: {t}", .{ sub_path, err });
     defer dir.close(io);
