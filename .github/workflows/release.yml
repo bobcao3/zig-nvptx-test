@@ -42,16 +42,58 @@ jobs:
       contents: read
     env:
       SOURCE_REVISION: ${{ needs.source.outputs.revision }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download compiler source and pinned bootstrap toolchain
+      - name: Restore Linux LLVM toolchain
+        id: toolchain-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/zig+llvm+lld+clang-x86_64-linux-musl-0.18.0-dev.92+1e1964473
+          key: toolchain-v1-x86_64-linux-musl-3d59a8b9ac5ed3c1
+      - name: Restore host compiler
+        id: host-zig-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/host-zig
+          key: host-zig-v1-latest
+          restore-keys: host-zig-v1-
+      - name: Download compiler source and missing toolchains
+        id: download
         run: scripts/release.sh linux-download
+      - name: Restore Zig global cache
+        id: global-cache
+        if: steps.download.outputs.host_zig_key != 'none'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/zig-global-cache
+          key: zig-global-cache-v1-x86_64-linux-musl-${{ steps.download.outputs.host_zig_key }}
       - name: Build and package the Linux compiler and library
+        id: build
         run: scripts/release.sh linux-build
       - name: Verify the relocated Linux package
         run: scripts/release.sh linux-check
+      - name: Save Linux LLVM toolchain cache
+        if: steps.toolchain-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/zig+llvm+lld+clang-x86_64-linux-musl-0.18.0-dev.92+1e1964473
+          key: toolchain-v1-x86_64-linux-musl-3d59a8b9ac5ed3c1
+      - name: Save host compiler cache
+        if: steps.host-zig-cache.outputs.cache-matched-key != format('host-zig-v1-{0}', steps.build.outputs.host_zig_key)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/host-zig
+          key: host-zig-v1-${{ steps.build.outputs.host_zig_key }}
+      - name: Save Zig global cache
+        if: steps.global-cache.outputs.cache-matched-key != format('zig-global-cache-v1-x86_64-linux-musl-{0}', steps.build.outputs.host_zig_key)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/zig-global-cache
+          key: zig-global-cache-v1-x86_64-linux-musl-${{ steps.build.outputs.host_zig_key }}
       - name: Upload Linux package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -60,26 +102,57 @@ jobs:
           if-no-files-found: error
 
   macos-build:
-    needs: [source, linux]
+    needs: source
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
       contents: read
     env:
       SOURCE_REVISION: ${{ needs.source.outputs.revision }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download verified Linux compiler
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Restore macOS LLVM toolchain
+        id: toolchain-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: zig-nvptx-x86_64-linux-musl-x86_64_v3.tar.xz
-          path: packages
-      - name: Download compiler source and macOS toolchain
+          path: ${{ runner.temp }}/zig+llvm+lld+clang-aarch64-macos-none-0.18.0-dev.92+1e1964473
+          key: toolchain-v1-aarch64-macos-none-5daddeaad6e135ae
+      - name: Restore host compiler
+        id: host-zig-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/host-zig
+          key: host-zig-v1-latest
+          restore-keys: host-zig-v1-
+      - name: Download compiler source and missing toolchains
+        id: download
         run: scripts/release.sh macos-download
+      - name: Restore Zig global cache
+        id: global-cache
+        if: steps.download.outputs.host_zig_key != 'none'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/zig-global-cache
+          key: zig-global-cache-v1-aarch64-macos-none-${{ steps.download.outputs.host_zig_key }}
       - name: Cross-compile and package the macOS compiler and library
+        id: build
         run: scripts/release.sh macos-build
+      - name: Save macOS LLVM toolchain cache
+        if: steps.toolchain-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/zig+llvm+lld+clang-aarch64-macos-none-0.18.0-dev.92+1e1964473
+          key: toolchain-v1-aarch64-macos-none-5daddeaad6e135ae
+      - name: Save Zig global cache
+        if: steps.global-cache.outputs.cache-matched-key != format('zig-global-cache-v1-aarch64-macos-none-{0}', steps.build.outputs.host_zig_key)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/zig-global-cache
+          key: zig-global-cache-v1-aarch64-macos-none-${{ steps.build.outputs.host_zig_key }}
       - name: Upload macOS package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
