@@ -106,30 +106,12 @@ publish_release() {
     test -s "packages/$macos"
     (cd packages && sha256sum "$linux" "$macos" > SHA256SUMS)
 
-    test -n "$FORGEJO_RELEASE_TOKEN"
-    local timestamp tag source_short
-    timestamp=$(date -u '+%Y-%m-%d-%H%M%SZ')
-    source_short=${SOURCE_REVISION:0:9}
-    tag="nvptx-$source_short-$timestamp"
-    local payload response
-    payload=$(jq -n --arg tag "$tag" --arg target "$GITHUB_SHA" '{tag_name: $tag, target: $target}')
-    response=$(curl --fail-with-body --silent --show-error \
-        -H "Authorization: token $FORGEJO_RELEASE_TOKEN" -H 'Content-Type: application/json' \
-        --data "$payload" https://forge.bc3.moe/api/v1/repos/bob/zig-nvptx-test/tags)
-    test "$(jq -r '.commit.sha' <<< "$response")" = "$GITHUB_SHA"
-
-    local mirrored_revision=''
-    for ((attempt = 0; attempt < 60; attempt++)); do
-        mirrored_revision=$(git ls-remote "https://github.com/$GH_REPO.git" "refs/tags/$tag" | cut -f1) || true
-        if [[ "$mirrored_revision" == "$GITHUB_SHA" ]]; then
-            break
-        fi
-        sleep 2
-    done
-    test "$mirrored_revision" = "$GITHUB_SHA"
+    local tag="${RELEASE_TAG:-${GITHUB_REF_NAME:-}}"
+    test -n "$tag"
+    [[ "$SOURCE_REVISION" =~ ^[0-9a-f]{40}$ ]]
 
     gh release create "$tag" "packages/$linux" "packages/$macos" packages/SHA256SUMS \
-        --verify-tag --prerelease --title "Zig NVPTX $source_short $timestamp" \
+        --verify-tag --prerelease --title "$tag" \
         --notes "Compiler source: https://forge.bc3.moe/bob/zig-nvptx/commit/$SOURCE_REVISION
 Bootstrap: the source tree's CMake build with the Zig $toolchain_version toolchain."
 }

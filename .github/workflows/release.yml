@@ -1,6 +1,7 @@
-name: Build compiler releases
+name: Build and release compiler
 
 on:
+  push:
   workflow_dispatch:
     inputs:
       revision:
@@ -11,13 +12,14 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions: {}
 
 jobs:
   source:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -105,6 +107,7 @@ jobs:
 
   release:
     needs: [source, linux, macos-build, macos-test]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -125,4 +128,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SOURCE_REVISION: ${{ needs.source.outputs.revision }}
-          FORGEJO_RELEASE_TOKEN: ${{ secrets.FORGEJO_RELEASE_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
